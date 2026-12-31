@@ -1,0 +1,34 @@
+"""Tìm game đã cài trong các thư viện Steam."""
+import os
+import re
+from pathlib import Path
+
+
+def _roots():
+    for p in (r"C:\Program Files (x86)\Steam", r"C:\Program Files\Steam", os.path.expanduser("~/.steam/steam")):
+        if Path(p).is_dir():
+            yield Path(p)
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as k:
+            yield Path(winreg.QueryValueEx(k, "SteamPath")[0])
+    except (ImportError, OSError):
+        pass
+
+
+def games():
+    """{tên game: thư mục}"""
+    libs, out = set(), {}
+    for r in _roots():
+        libs.add(r)
+        vdf = r / "steamapps/libraryfolders.vdf"
+        if vdf.exists():
+            for m in re.finditer(r'"path"\s+"(.+?)"', vdf.read_text("utf-8", "ignore")):
+                libs.add(Path(m[1].replace("\\\\", "\\")))
+    for lib in libs:
+        for acf in (lib / "steamapps").glob("appmanifest_*.acf"):
+            s = acf.read_text("utf-8", "ignore")
+            n, d = re.search(r'"name"\s+"(.+?)"', s), re.search(r'"installdir"\s+"(.+?)"', s)
+            if n and d and (p := lib / "steamapps/common" / d[1]).is_dir():
+                out[n[1]] = p
+    return dict(sorted(out.items(), key=lambda x: x[0].lower()))
