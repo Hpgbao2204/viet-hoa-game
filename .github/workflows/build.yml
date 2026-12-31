@@ -1,0 +1,25 @@
+name: build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pyinstaller
+      - run: python -m unittest discover tests
+        env:
+          PYTHONUTF8: "1"
+      - run: pyinstaller --noconfirm --onefile --name VietHoaGame --collect-all UnityPy --collect-all TypeTreeGeneratorAPI --collect-all archspec start.py
+      - run: dist\VietHoaGame.exe --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VietHoaGame
+          path: dist/VietHoaGame.exe
