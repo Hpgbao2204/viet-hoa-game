@@ -1,6 +1,5 @@
 import sys
 
-from viethoa.cli import main as cli
-from viethoa.gui import main as gui
+from viethoa.__main__ import main
 
-sys.exit(cli() if len(sys.argv) > 1 else gui())
+sys.exit(main())

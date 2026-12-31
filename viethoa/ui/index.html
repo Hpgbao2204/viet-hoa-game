@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Kho đồ game</title>
+<meta name="viewport" content="width=device-width">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="font.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="backdrop" aria-hidden="true"></div>
+<aside id="rail">
+  <input id="search" type="search" placeholder="Tìm game" aria-label="Tìm game">
+  <div id="games" role="listbox" aria-label="Game trên máy"></div>
+  <button class="btn quiet" id="pick">Thêm game ngoài Steam</button>
+</aside>
+<main id="main">
+  <section id="welcome">
+    <h1>Chọn một game để vào kho đồ</h1>
+    <p>Cheat số, sửa save, chỉnh tốc độ và Việt hoá đều nằm chung một chỗ. Chỉ dùng cho game chơi một mình.</p>
+    <div id="shelf"></div>
+  </section>
+  <div id="stage" hidden>
+    <header id="hero">
+      <div id="title"></div>
+      <div id="status"></div>
+    </header>
+    <nav id="tabs" role="tablist">
+      <button role="tab" data-tab="cheat">Cheat</button>
+      <button role="tab" data-tab="save">Sửa save</button>
+      <button role="tab" data-tab="deep">Nâng cao</button>
+      <button role="tab" data-tab="vh">Việt hoá</button>
+    </nav>
+    <div id="panel"></div>
+    <footer id="belt">
+      <div id="slots"></div>
+      <div id="speed"></div>
+    </footer>
+  </div>
+</main>
+<div id="scan" hidden><div id="scanbar"></div><span id="scantext"></span></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -2,3 +2,5 @@ UnityPy==1.25.4
 TypeTreeGeneratorAPI==0.0.10
 fonttools>=4.50
 Pillow
+numpy>=1.26
+capstone>=5

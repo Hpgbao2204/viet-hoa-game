@@ -16,8 +16,8 @@ def _roots():
         pass
 
 
-def games():
-    """{tên game: thư mục}"""
+def library():
+    """[(tên, thư mục, appid)]"""
     libs, out = set(), {}
     for r in _roots():
         libs.add(r)
@@ -29,6 +29,26 @@ def games():
         for acf in (lib / "steamapps").glob("appmanifest_*.acf"):
             s = acf.read_text("utf-8", "ignore")
             n, d = re.search(r'"name"\s+"(.+?)"', s), re.search(r'"installdir"\s+"(.+?)"', s)
-            if n and d and (p := lib / "steamapps/common" / d[1]).is_dir():
-                out[n[1]] = p
-    return dict(sorted(out.items(), key=lambda x: x[0].lower()))
+            if n and d and n[1] != "Steamworks Common Redistributables" and (p := lib / "steamapps/common" / d[1]).is_dir():
+                out[n[1]] = (p, acf.stem.split("_")[1])
+    return sorted(((n, p, i) for n, (p, i) in out.items()), key=lambda x: x[0].lower())
+
+
+def games():
+    """{tên game: thư mục}"""
+    return {n: p for n, p, _ in library()}
+
+
+ART = {"bia": ("library_600x900.jpg", "library_600x900_2x.jpg", "library_capsule.jpg", "header.jpg"),
+       "nen": ("library_hero.jpg", "library_header.jpg", "header.jpg", "library_600x900.jpg"), "logo": ("logo.png",)}
+
+
+def art(appid, kind):
+    """Ảnh bìa, ảnh nền, logo mà Steam đã tải sẵn về máy."""
+    for r in _roots():
+        c = r / "appcache/librarycache"
+        for n in ART[kind]:
+            for p in (c / f"{appid}_{n}", c / appid / n, *(c / appid).glob(f"*/{n}")):
+                if p.is_file():
+                    return p
+    return None

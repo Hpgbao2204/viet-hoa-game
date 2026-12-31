@@ -13,12 +13,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt pyinstaller
+      - run: pip install -r requirements.txt pyinstaller ziglang
       - run: python -m unittest discover tests
         env:
           PYTHONUTF8: "1"
-      - run: pyinstaller --noconfirm --onefile --name VietHoaGame --collect-all UnityPy --collect-all TypeTreeGeneratorAPI --collect-all archspec start.py
+      - run: pyinstaller --noconfirm --onefile --name VietHoaGame --collect-all UnityPy --collect-all TypeTreeGeneratorAPI --collect-all archspec --collect-all capstone --add-data "viethoa/ui;viethoa/ui" --add-data "viethoa/native;viethoa/native" start.py
       - run: dist\VietHoaGame.exe --version
+      - name: mo thu giao dien
+        shell: python
+        run: |
+          import subprocess, urllib.request, http.cookiejar
+          p = subprocess.Popen([r"dist\VietHoaGame.exe", "--khong-mo"], stdout=subprocess.PIPE, text=True)
+          url = p.stdout.readline().strip()
+          o = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+          assert "shelf" in o.open(url).read().decode()
+          for f in ("app.js", "style.css", "font.css"):
+              assert o.open(url.split("?")[0] + f).status == 200
+          p.kill()
       - uses: actions/upload-artifact@v4
         with:
           name: VietHoaGame
