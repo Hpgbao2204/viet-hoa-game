@@ -33,14 +33,14 @@ def scan(path, log=print, home=None):
             log(f"  {f.name} [{f.kind}]: {state}")
     for n in e.notes():
         log("Lưu ý: " + n)
-    if p.state.exists():
+    if p.installed():
         log("Bản Việt hoá đang được cài.")
     return e
 
 
 def export(path, lang=None, log=print, home=None):
     p = Project(path, home)
-    if p.state.exists():
+    if p.installed():
         raise ToolError("Game đang cài bản Việt hoá. Gỡ ra rồi hãy xuất chữ gốc.")
     e = engine_of(p)
     lang = lang or e.default_lang()

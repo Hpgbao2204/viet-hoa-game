@@ -189,6 +189,9 @@ class Project:
         return meta, {k: got[i] for k, i in meta["keys"].items() if i in got}, bad
 
     # ---- cài / gỡ
+    def installed(self):
+        return json.loads(self.state.read_text("utf-8")) if self.state.exists() else {}
+
     def install(self, engine, slot=None, fix_fonts=True, log=print):
         self.uninstall(log, quiet=True)
         meta, tr, _ = self.read_done(log)
@@ -208,7 +211,8 @@ class Project:
                 shutil.copy2(old, dst)
                 if sha(dst) != sha(old):
                     raise ToolError(f"Sao lưu hỏng: {rel}")
-            files[rel.as_posix()] = {"new": not old.exists(), "sha": sha(stage / rel)}
+            files[rel.as_posix()] = {"new": not old.exists(), "sha": sha(stage / rel),
+                                     "goc": sha(old) if old.exists() else None}
         self.state.write_text(json.dumps(files, indent=1), "utf-8")
         for rel in rels:
             dst = self.game / rel
@@ -218,22 +222,24 @@ class Project:
         log(f"Đã cài {len(files)} file. Bản gốc nằm ở {backup}")
 
     def uninstall(self, log=print, quiet=False):
-        if not self.state.exists():
+        files = self.installed()
+        if not files:
             if not quiet:
                 log("Game này chưa cài bản dịch.")
             return
-        files = json.loads(self.state.read_text("utf-8"))
         for rel, info in files.items():
             cur, bak = self.game / rel, self.dir / "backup" / rel
-            if cur.exists() and sha(cur) != info["sha"]:
-                # Steam đã cập nhật hoặc khôi phục file này: giữ bản mới của game.
-                # Chép dở (chưa đúng sha) thì bản gốc trong backup vẫn còn nguyên.
-                log(f"Bỏ qua {rel}: file đã bị game/Steam thay đổi")
+            now = sha(cur) if cur.exists() else None
+            if now is not None and now == info.get("goc"):
+                continue
+            if now is not None and now != info["sha"]:
+                # Steam đã cập nhật file này: giữ bản mới của game
+                log(f"Bỏ qua {rel}: file đã bị game/Steam thay đổi. Bản gốc cũ: {bak}")
                 continue
             if info["new"]:
                 cur.unlink(missing_ok=True)
             elif bak.exists():
                 shutil.copyfile(bak, cur)
-        self.state.unlink()
+        self.state.write_text("{}", "utf-8")
         if not quiet:
             log("Đã trả game về bản gốc.")
