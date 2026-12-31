@@ -1,36 +1,17 @@
-name: build
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-permissions:
-  contents: read
+name: thu
+on: {push: {branches: [thu]}}
+permissions: {contents: read}
 jobs:
-  exe:
+  lap:
     runs-on: windows-latest
+    env: {PYTHONUTF8: "1"}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install -r requirements.txt pyinstaller ziglang
-      - run: python -m unittest discover tests
-        env:
-          PYTHONUTF8: "1"
-      - run: pyinstaller --noconfirm --onefile --name VietHoaGame --collect-all UnityPy --collect-all TypeTreeGeneratorAPI --collect-all archspec --collect-all capstone --add-data "viethoa/ui;viethoa/ui" --add-data "viethoa/native;viethoa/native" start.py
-      - run: dist\VietHoaGame.exe --version
-      - name: mo thu giao dien
-        shell: python
-        run: |
-          import subprocess, urllib.request, http.cookiejar
-          p = subprocess.Popen([r"dist\VietHoaGame.exe", "--khong-mo"], stdout=subprocess.PIPE, text=True)
-          url = p.stdout.readline().strip()
-          o = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-          assert "welcome" in o.open(url).read().decode()
-          for f in ("app.js", "style.css"):
-              assert o.open(url.split("?")[0] + f).status == 200
-          p.kill()
-      - uses: actions/upload-artifact@v4
-        with:
-          name: VietHoaGame
-          path: dist/VietHoaGame.exe
+        with: {python-version: "3.12"}
+      - run: pip install numpy capstone ziglang
+      - run: |
+          python -m ziglang cc -target x86-windows-gnu -O1 -o g32.exe tests/game_gia.c
+          python -m ziglang cc -target x86_64-windows-gnu -O1 -o g64.exe tests/game_gia.c
+          python tests/lap.py g32.exe 32 25
+          python tests/lap.py g64.exe 64 25

@@ -375,6 +375,7 @@ class Copy:
 
     def __init__(self, addr, kind, ctx, stable, moved=False, via=None):
         self.addr, self.kind, self.ctx, self.stable, self.moved, self.via = addr, kind, ctx, stable, moved, via
+        self.moved = moved or via is not None         # địa chỉ có thể trùng chỗ cũ do Windows cấp lại, đừng tin là đứng yên
         self.lost = False
 
     def strength(self, rare):
