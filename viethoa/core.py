@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import sys
+import tempfile
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass
@@ -197,10 +198,13 @@ class Project:
         meta, tr, _ = self.read_done(log)
         if not tr:
             raise ToolError(f"Chưa có bản dịch nào trong {self.done}")
-        stage, backup = self.dir / "_tam", self.dir / "backup"
-        shutil.rmtree(stage, ignore_errors=True)
-        stage.mkdir(parents=True)
-        engine.build(tr, meta["lang"], slot or meta["lang"], stage, fix_fonts, log)
+        backup = self.dir / "backup"
+        shutil.rmtree(self.dir / "_tam", ignore_errors=True)    # rác của bản cũ
+        with tempfile.TemporaryDirectory(prefix="viethoa-", ignore_cleanup_errors=True) as tmp:
+            self._install(engine, Path(tmp), backup, tr, meta["lang"], slot, fix_fonts, log)
+
+    def _install(self, engine, stage, backup, tr, lang, slot, fix_fonts, log):
+        engine.build(tr, lang, slot or lang, stage, fix_fonts, log)
         files = {}
         rels = [p.relative_to(stage) for p in stage.rglob("*") if p.is_file()]
         for rel in rels:
@@ -218,7 +222,6 @@ class Project:
             dst = self.game / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(stage / rel, dst)
-        shutil.rmtree(stage, ignore_errors=True)
         log(f"Đã cài {len(files)} file. Bản gốc nằm ở {backup}")
 
     def uninstall(self, log=print, quiet=False):
