@@ -38,17 +38,3 @@ def games():
     """{tên game: thư mục}"""
     return {n: p for n, p, _ in library()}
 
-
-ART = {"bia": ("library_600x900.jpg", "library_600x900_2x.jpg", "library_capsule.jpg", "header.jpg"),
-       "nen": ("library_hero.jpg", "library_header.jpg", "header.jpg", "library_600x900.jpg"), "logo": ("logo.png",)}
-
-
-def art(appid, kind):
-    """Ảnh bìa, ảnh nền, logo mà Steam đã tải sẵn về máy."""
-    for r in _roots():
-        c = r / "appcache/librarycache"
-        for n in ART[kind]:
-            for p in (c / f"{appid}_{n}", c / appid / n, *(c / appid).glob(f"*/{n}")):
-                if p.is_file():
-                    return p
-    return None

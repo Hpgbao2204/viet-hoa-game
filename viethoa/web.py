@@ -13,7 +13,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import __version__, actions, steam
+from . import actions, library
 from .core import Locked, Project, ToolError, base_dir
 from .engines import find_engine
 from .live import Live, active
@@ -101,7 +101,13 @@ class App:
         while not self.quit.is_set():
             try:
                 g = self.game
-                run = winmem.find_process(g["path"]) if g else None
+                run = None
+                if g and g.get("pid"):               # chọn thẳng từ danh sách đang chạy
+                    exe = winmem.exe_path(g["pid"])
+                    run = (g["pid"], os.path.basename(exe)) if exe else None
+                if g and not run:
+                    g["pid"] = None
+                    run = winmem.find_process(g["path"])
                 with self.lock:
                     if g is self.game:
                         if self.session and (not run or run[0] != self.session.mem.pid or not self.session.mem.alive()):
@@ -144,8 +150,8 @@ class App:
                 s.load(self.progress)
                 ok = [i.name for i in s.items if not i.lost]
                 if s.items:
-                    self.say("Tìm lại được: " + ", ".join(ok) if ok else "Chưa thấy lại món nào. Vào hẳn màn chơi rồi bấm Tìm lại.")
-            self.run("Tìm lại các món đã lưu", load)
+                    self.say("Tìm lại được: " + ", ".join(ok) if ok else "Chưa thấy lại số nào. Vào hẳn màn chơi rồi bấm Tìm lại.")
+            self.run("Tìm lại các số đã lưu", load)
 
     def hotkey(self, what, n):
         s = self.session
@@ -179,7 +185,7 @@ class App:
         elif s and s.unknown:
             f.update(steps=[""] * s.unknown.steps, count=len(s.unknown.hits) if s.unknown.hits is not None else None, done=s.unknown.done)
         w = self.watch
-        return {"game": self.game, "running": self.running and self.running[1], "ready": bool(s), "blocked": self.blocked, "task": self.task,
+        return {"game": self.game and {k: v for k, v in self.game.items() if k != "pid"}, "running": self.running and self.running[1], "ready": bool(s), "blocked": self.blocked, "task": self.task,
                 "find": f, "items": out, "speed": self.speed.now if self.speed else 1.0, "watching": bool(w), "hits": sum(w.hits.values()) if w else 0,
                 "codes": [{"text": c.text, "count": n, "home": c.home and f"{c.home[0]}+{c.home[1]:X}", "off": c.off} for c, n in self.codes],
                 "log": self.logs[-120:], "toast": self.toast, "saves": self.saves}
@@ -190,11 +196,9 @@ class App:
         return json.loads(p.read_text("utf-8")) if p.exists() else []
 
     def api_games(self):
-        out = [{"name": n, "path": str(p), "appid": i, "cover": bool(steam.art(i, "bia"))} for n, p, i in steam.library()]
-        have = {g["path"] for g in out}
-        return out + [{"name": Path(p).name, "path": p, "appid": None, "cover": False} for p in self.added() if p not in have and Path(p).is_dir()]
+        return {"running": library.running(), "installed": library.installed(self.added())}
 
-    def api_open(self, path, name=None, appid=None):
+    def api_open(self, path, name=None, appid=None, pid=None):
         if not Path(path).is_dir():
             raise ToolError("Không thấy thư mục game này nữa.")
         with self.lock:
@@ -202,8 +206,8 @@ class App:
                 raise ToolError("Đang bận: " + self.task["name"])
             self.drop()
             e = find_engine(Path(path))
-            self.game = {"path": path, "name": name or Path(path).name, "appid": appid, "engine": e.name if e else None,
-                         "unity": bool(e and e.id == "unity"), "hero": bool(appid and steam.art(appid, "nen")), "logo": bool(appid and steam.art(appid, "logo"))}
+            self.game = {"path": path, "name": name or Path(path).name, "appid": appid, "pid": pid,
+                         "engine": e.name if e else None, "unity": bool(e and e.id == "unity")}
             self.running = self.blocked = None
             self.logs, self.saves = [], {"roots": [], "files": [], "open": None}
             self.explorer_state()
@@ -214,7 +218,7 @@ class App:
 
     def api_pick(self):
         """Mở hộp chọn thư mục của Windows. Chạy ở tiến trình riêng vì tkinter đòi luồng chính."""
-        cmd = [sys.executable, "--chon-thu-muc"] if getattr(sys, "frozen", False) else [sys.executable, "-m", "viethoa", "--chon-thu-muc"]
+        cmd = [sys.executable, "--chon-thu-muc"] if getattr(sys, "frozen", False) else [sys.executable.replace("pythonw", "python"), "-m", "viethoa", "--chon-thu-muc"]
         r = subprocess.run(cmd, capture_output=True, cwd=base_dir(), creationflags=0x08000000 if WIN else 0)
         p = r.stdout.decode("utf-8", "replace").strip()
         if not p:
@@ -484,15 +488,8 @@ def make_handler(app, token):
                 return self.send(403, "Mở tool bằng run.bat nhé.".encode())
             if path == "/su-kien":
                 return self.events()
-            if path.startswith("/anh/"):
-                try:
-                    _, _, appid, kind = path.split("/")
-                    p = steam.art(str(int(appid)), kind)
-                except (ValueError, KeyError):
-                    p = None
-            else:
-                p = (UI / (path.lstrip("/") or "index.html")).resolve()
-                p = p if UI.resolve() in p.parents and p.is_file() else None
+            p = (UI / (path.lstrip("/") or "index.html")).resolve()
+            p = p if UI.resolve() in p.parents and p.is_file() else None
             if not p:
                 return self.send(404)
             kind = {".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2", ".css": "text/css; charset=utf-8",
@@ -586,6 +583,9 @@ def serve(app, port=0):
 def main(argv=()):
     if "--chon-thu-muc" in argv:
         return pick_folder()
+    for n in ("stdout", "stderr"):                   # chạy bằng pythonw thì không có màn hình đen để in
+        if getattr(sys, n) is None:
+            setattr(sys, n, open(os.devnull, "w", encoding="utf-8"))
     app = App()
     srv, url = serve(app)
     if "--khong-mo" in argv:

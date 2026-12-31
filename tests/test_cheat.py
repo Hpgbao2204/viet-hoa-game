@@ -15,7 +15,7 @@ from unittest import mock
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE.parent), str(HERE)]
 
-from viethoa import live, web  # noqa: E402
+from viethoa import library, live, web  # noqa: E402
 from viethoa.cheat import lz, saves  # noqa: E402
 from viethoa.cheat.session import Session  # noqa: E402
 from viethoa.core import Locked, ToolError  # noqa: E402
@@ -327,6 +327,24 @@ class WebTest(unittest.TestCase):
         self.assertEqual(ask("api/games", b"{}", Origin="http://xau.example", **ok), 403)
         self.assertEqual(ask("", Host="xau.example", **ok), 403)
         self.assertEqual(ask("../web.py", **ok), 404)
+
+
+class LibraryTest(unittest.TestCase):
+    def test_thu_muc_nhieu_game(self):
+        d = Path(tempfile.mkdtemp())
+        for n in ("Game A/a.exe", "Game B/bin/win64/b.exe", "Anh/x.png", "Bo cai/setup.exe"):
+            (d / n).parent.mkdir(parents=True, exist_ok=True)
+            (d / n).write_bytes(b"")
+        with mock.patch.object(library.steam, "library", lambda: []):
+            self.assertEqual([g["name"] for g in library.installed([d])], ["Game A", "Game B"])
+            self.assertEqual([g["name"] for g in library.installed([d / "Game A"])], ["Game A"])
+
+    @unittest.skipUnless(WIN, "chỉ Windows")
+    def test_tim_goc(self):
+        for exe, want in ((r"D:\S\steamapps\common\X\bin\x.exe", r"D:\S\steamapps\common\X"), (r"D:\Choi\Y\y.exe", r"D:\Choi\Y"),
+                          (r"D:\Choi\Z\x64\z.exe", r"D:\Choi\Z")):
+            self.assertEqual(str(library.game_root(exe)), want)
+        self.assertIsInstance(library.running(), list)
 
 
 def tearDownModule():

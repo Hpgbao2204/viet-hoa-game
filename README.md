@@ -1,4 +1,4 @@
-# Kho đồ game
+# Tool game offline
 
 Tool cho game offline chơi một mình: cheat số, khoá máu, chỉnh tốc độ, sửa save và Việt hoá, chung một cửa sổ.
 
@@ -6,20 +6,20 @@ Chạy `VietHoaGame.exe` hoặc `run.bat` (cần Python 3.10 trở lên). Cửa 
 
 ## Cheat
 
-Chọn game, mở game, vào hẳn màn chơi. Tool tự nối.
+Mở game, vào hẳn màn chơi, rồi chọn game trong mục **Đang chạy**. Game mua ở đâu cũng được. Tool còn tự liệt kê game của Steam, Epic, GOG; game khác thì bấm **Thêm thư mục game** (một game hoặc cả ổ chứa nhiều game).
 
 1. Nhập số tiền đang hiện, bấm **Dò**.
 2. Vào game tiêu bớt, nhập số mới. Lặp lại tới khi còn vài ô.
-3. Đặt tên, **Cất vào thanh đồ**, rồi sửa, cộng thêm hoặc khoá. Nhớ mua thử một món cho chắc.
+3. Đặt tên, bấm **Lưu**, rồi sửa, cộng thêm hoặc khoá. Nhớ mua thử một món cho chắc.
 
 Game chỉ có thanh máu, không có số: chọn **Chỉ có thanh**, chụp lần đầu, rồi báo cho tool biết thanh vừa tăng hay vừa giảm.
 
-Món đã cất được lưu theo từng game, lần sau mở lên tool tự tìm lại.
+Số đã lưu được nhớ theo từng game, lần sau mở lên tool tự tìm lại.
 
 | Phím | Việc |
 |---|---|
-| Ctrl F1 tới F6 | Cộng thêm cho món ở ô 1 tới 6 |
-| Ctrl Shift F1 tới F6 | Khoá hoặc mở khoá món đó |
+| Ctrl F1 tới F6 | Cộng thêm cho số thứ 1 tới 6 |
+| Ctrl Shift F1 tới F6 | Khoá hoặc mở khoá số đó |
 | Ctrl F9, F10, F11 | Chậm lại, nhanh lên, về bình thường |
 
 ### Chống số ảo
@@ -30,7 +30,7 @@ Game hay giữ nhiều bản của một con số, có bản chỉ để hiển 
 
 - **Sửa save**: JSON, Lua, INI, XML, gzip, base64, RPG Maker MV/MZ, Unreal. Luôn sao lưu trước khi ghi. Save bị mã hoá thì không mở.
 - **Tốc độ**: 0,5 tới 10 lần. Nạp `viethoa/native/tocdo*.dll` vào game, mã nguồn ở `native/tocdo.c`.
-- **Tắt lệnh làm tụt số**: tìm đoạn code ghi vào một món rồi tắt nó, giống F6 của Cheat Engine.
+- **Tắt lệnh làm tụt số**: tìm đoạn code ghi vào một số rồi tắt nó, giống F6 của Cheat Engine.
 - **UnityExplorer**: gắn, gỡ một nút cho game Unity.
 
 Tool không mở game online và game có chống gian lận. Game có bảng xếp hạng thì đừng gửi điểm sau khi cheat. Cheat có thể làm mở thành tựu Steam.
