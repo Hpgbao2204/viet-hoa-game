@@ -13,5 +13,5 @@ jobs:
       - run: |
           python -m ziglang cc -target x86-windows-gnu -O1 -o g32.exe tests/game_gia.c
           python -m ziglang cc -target x86_64-windows-gnu -O1 -o g64.exe tests/game_gia.c
-          python tests/lap.py g32.exe 32 25
-          python tests/lap.py g64.exe 64 25
+          python tests/lap.py g32.exe 32 60
+          python tests/lap.py g64.exe 64 60

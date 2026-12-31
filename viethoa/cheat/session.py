@@ -6,7 +6,7 @@ import time
 import numpy as np
 
 from ..core import ToolError
-from .find import SIDE, SPAN, Copy, Guided, Scanner, Unknown, Via, relocate
+from .find import OK_BITS, SPAN, Copy, Guided, Scanner, Unknown, Via, relocate
 
 EVERY = 0.1                 # nhịp khoá số
 AGAIN = 3.0                 # dời chỗ thì tối đa 3 giây tìm lại một lần
@@ -26,11 +26,12 @@ def spot(sc, copies, value=None, progress=None):
 class Item:
     """Một món: Tiền, Máu..."""
 
-    def __init__(self, name, copies):
+    def __init__(self, name, copies, sc):
         self.name, self.copies = name, copies
         self.lock, self.target, self.undo = None, None, None     # lock: None, giu, khong_giam
         self.lost, self.seek_at, self.step = False, 0, 0
-        self.edited, self.want = None, len(copies)    # want: lúc tìm được có bao nhiêu bản
+        self.edited = None
+        self.want = max(1, sum(c.strength(sc.rarity) >= OK_BITS for c in copies))     # số bản nhận dạng được, tìm lại phải đủ
 
     @property
     def moves(self):
@@ -94,7 +95,7 @@ class Session:
                 c = [x for i, x in enumerate(c) if i in set(picks)]
             if not c:
                 raise ToolError("Chưa có ô nào để giữ.")
-            it = Item(name, c)
+            it = Item(name, c, self.sc)
             self.items.append(it)
             self.guided = self.unknown = None
             self.save()
@@ -295,7 +296,7 @@ class Session:
                     if b.get("cha"):
                         c.via = Via(0, b["cha"]["cach"], *self.unpack_mask(b["cha"]["van"], mods))
                     cs.append(c)
-                it = Item(d["ten"], cs)
+                it = Item(d["ten"], cs, self.sc)
                 it.step = d.get("buoc", 0)
                 self.items.append(it)
                 self.seek(it, progress)
@@ -306,7 +307,7 @@ class Session:
         vals = [c.get(self.mem) for c in new]
         if len(new) >= it.want and max(vals) - min(vals) < 1:   # đủ bản và cùng một số mới tin
             it.copies, it.lost = new, False
-        elif fixed:
+        elif len(fixed) == len(it.copies):           # mọi bản đều nằm chỗ cố định trong exe/dll
             it.copies, it.lost = fixed, False
         else:
             it.lost = True
