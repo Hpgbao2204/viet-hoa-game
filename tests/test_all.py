@@ -126,6 +126,7 @@ class Engines(unittest.TestCase):
         actions.install(self.root, log=QUIET, home=self.home)
         k = unreal.Pak(self.root / "G/Content/Paks/pakchunk99-VietHoa-WindowsNoEditor_P.pak")
         loc = unreal.Locres(k.read("G/Content/Localization/Game/en/Game.locres"))
+        self.assertEqual(unreal.LOCRES.hex(), "0e147475674a03fc4a15909dc3377f1b")
         self.assertEqual([x[1] for x in loc.items], ["Bắt đầu", "Khác"])
         self.assertEqual(fonts.missing(k.read("G/Content/F.ufont")), [])
         actions.uninstall(self.root, log=QUIET, home=self.home)

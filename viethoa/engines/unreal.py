@@ -10,7 +10,7 @@ from ..core import Entry
 from . import Engine, FontInfo, Locked, ToolError
 
 PAK_MAGIC = 0x5A6F12E1
-LOCRES = bytes.fromhex("0e147475674afc03" "4a15909dc3377f1b")
+LOCRES = struct.pack("<4I", 0x7574140E, 0xFC034A67, 0x9D90154A, 0x1B7F37C3)
 CULTURE = re.compile(r"Localization/([^/]+)/([^/]+)/[^/]+\.locres$", re.I)
 
 
