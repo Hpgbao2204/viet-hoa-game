@@ -27,7 +27,9 @@ class Pak:
                 raise ToolError("không phải pak")
             self.ver, off, ln = struct.unpack("<IQQ", tail[i + 4:i + 24])
             if self.ver >= 4 and tail[i - 1]:
-                raise Locked("File .pak của game này được mã hoá.")
+                x = Locked("File .pak của game này được mã hoá.")
+                x.engine = "Unreal"
+                raise x
             names = tail[i + 44 + (1 if self.ver == 9 else 0):]
             self.methods = ["None"] + [names[k:k + 32].rstrip(b"\0").decode("latin1") for k in range(0, len(names) - 31, 32)]
             if self.ver < 8:

@@ -23,7 +23,9 @@ class Pck:
             if self.ver >= 2:
                 self.flags, self.base = struct.unpack("<IQ", f.read(12))
             if self.flags & 1:
-                raise Locked("Gói .pck của game này được mã hoá.")
+                x = Locked("Gói .pck của game này được mã hoá.")
+                x.engine = f"Godot {self.major}.{self.minor}"
+                raise x
             if self.ver >= 3:
                 f.seek(self.start + struct.unpack("<Q", f.read(8))[0])
             else:

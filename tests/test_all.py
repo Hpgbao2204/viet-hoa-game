@@ -1,11 +1,13 @@
 """Test bằng dữ liệu tự tạo, không cần game thật. Chạy: python -m unittest discover tests"""
 import io
 import json
+import struct
 import sys
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from fontTools.fontBuilder import FontBuilder
@@ -138,6 +140,24 @@ class Engines(unittest.TestCase):
         self.put("G/Content/Paks/a.pak", bytes(d))
         with self.assertRaises(core.Locked):
             find_engine(self.root)
+
+    def test_locked_game_still_opens(self):
+        """Gói bị mã hoá hay hỏng thì mất phần Việt hoá thôi, cheat và save vẫn phải mở được."""
+        from viethoa import web
+        head = b"GDPC" + struct.pack("<5I", 3, 4, 6, 0, 3) + bytes(88)
+        self.put("game.pck", head)
+        app = web.App(self.home)
+        try:
+            app.api_open(str(self.root))
+            self.assertEqual(app.game["engine"], "Godot 4.6")
+            self.assertIn("mã hoá", app.game["locked"])
+            with self.assertRaises(core.Locked):
+                actions.scan(self.root, QUIET, home=self.home)
+            with mock.patch.object(web, "find_engine", side_effect=ValueError("hỏng")):
+                app.api_open(str(self.root))
+            self.assertIn("hỏng", app.game["locked"])
+        finally:
+            app.quit.set()
 
     def test_rpgmaker(self):
         self.put("www/js/x.js", "")

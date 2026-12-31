@@ -103,7 +103,8 @@ const TABS = {
   deep() { part('#panel', [S.items.map(i => i.name), S.codes, S.watching, S.hits, S.ready, S.running, S.game, !!S.task], drawDeep) },
   vh() {
     if (!$('#log')) { $('#panel').replaceChildren(...drawVh()); drawn['#log'] = null }
-    document.querySelectorAll('.steps button').forEach(b => b.disabled = !!S.task)
+    document.querySelectorAll('.steps button').forEach(b => b.disabled = !!S.task || !!S.game.locked)
+    part('#khoa', [S.game.path, S.game.locked], () => S.game.locked && el('p', {}, S.game.locked + ' Tool không phá khoá nên không Việt hoá được. Dò số, tốc độ và save vẫn dùng bình thường.'))
     part('#log', S.log, () => S.log.length ? S.log.join('\n') : 'Bấm Quét để xem game dùng engine gì, có sẵn tiếng Việt không.')
     if (drawn.logn !== S.log.length) { drawn.logn = S.log.length; $('#log').scrollTop = 1e9 }
   }
@@ -236,7 +237,7 @@ function drawVh() {
   const go = what => () => api('vh', { what, ...vh })
   const tick = (k, t) => { const c = el('input', { type: 'checkbox', checked: vh[k] }); c.onchange = () => vh[k] = c.checked; return el('label', { className: 'tick' }, c, t) }
   const step = (t, d, w) => el('li', {}, btn(t, go(w), '', { title: d }))
-  return [el('ol', { className: 'steps' }, step('1. Quét', 'Xem engine, ngôn ngữ, font', 'quet'), step('2. Xuất chữ', 'Ra file để gửi Claude dịch', 'xuat'), step('3. Bỏ bản dịch vào', 'Mở thư mục da_dich', 'thu_muc'), step('4. Kiểm tra', 'Soát mã bị thiếu, thừa', 'kiemtra'), step('5. Cài vào game', 'Thoát game trước khi cài', 'cai')),
+  return [el('div', { id: 'khoa' }), el('ol', { className: 'steps' }, step('1. Quét', 'Xem engine, ngôn ngữ, font', 'quet'), step('2. Xuất chữ', 'Ra file để gửi Claude dịch', 'xuat'), step('3. Bỏ bản dịch vào', 'Mở thư mục da_dich', 'thu_muc'), step('4. Kiểm tra', 'Soát mã bị thiếu, thừa', 'kiemtra'), step('5. Cài vào game', 'Thoát game trước khi cài', 'cai')),
   el('div', { className: 'row' }, tick('fonts', 'Vá font thiếu dấu'), S.game.unity && tick('live', 'Dịch lúc game chạy (khi sửa file không được)'), el('span', { className: 'grow' }), btn('Gỡ bản Việt hoá', e => sure(e.target, go('go')), 'quiet')), el('div', { id: 'log', role: 'log' })]
 }
 

@@ -205,9 +205,16 @@ class App:
             if self.task:
                 raise ToolError("Đang bận: " + self.task["name"])
             self.drop()
-            e = find_engine(Path(path))
+            e = lock = kind = None
+            try:            # không đọc được file thì chỉ mất phần Việt hoá, cheat với save vẫn chạy
+                e = find_engine(Path(path))
+                kind = e.name if e else None
+            except Locked as x:
+                lock, kind = str(x), x.engine
+            except Exception as x:
+                lock = f"Không đọc được file của game này ({x})."
             self.game = {"path": path, "name": name or Path(path).name, "appid": appid, "pid": pid,
-                         "engine": e.name if e else None, "unity": bool(e and e.id == "unity")}
+                         "engine": kind, "locked": lock, "unity": bool(e and e.id == "unity")}
             self.running = self.blocked = None
             self.logs, self.saves = [], {"roots": [], "files": [], "open": None}
             self.explorer_state()

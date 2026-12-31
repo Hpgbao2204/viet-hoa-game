@@ -16,6 +16,7 @@ VI += VI.upper()
 
 class Locked(Exception):
     """Game mã hoá hoặc khoá dữ liệu: tool dừng, không phá khoá."""
+    engine = None
 
 
 class ToolError(Exception):
