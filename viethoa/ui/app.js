@@ -120,7 +120,7 @@ function drawFind() {
   const out = [head, seg]
   if (findMode === 'so') {
     out.push(el('p', {}, !f.steps.length ? 'Nhập đúng số tiền hoặc máu đang hiện trong game.'
-      : f.done ? 'Còn ít ô rồi. Đặt tên rồi bấm Lưu để sửa, hoặc dò thêm một lần cho chắc.'
+      : f.done ? (f.steps.length < 3 ? 'Còn ít ô rồi. Nên cho số đổi và dò thêm một lần nữa để loại ô trùng hợp, rồi hãy lưu.' : 'Đặt tên rồi bấm Lưu để sửa.')
         : 'Giờ vào game tiêu bớt hoặc kiếm thêm cho số đổi, rồi nhập số mới.'))
     const inp = el('input', { id: 'num', inputMode: 'decimal', autocomplete: 'off', placeholder: f.steps.length ? 'Số mới' : 'Số đang hiện', 'aria-label': 'Số đang hiện trong game', disabled: busy })
     const go = async () => { if (inp.value.trim()) { const r = await api('find', { value: inp.value }); if (r !== undefined) inp.value = '' } }

@@ -6,20 +6,32 @@ import time
 import numpy as np
 
 from ..core import ToolError
-from .find import SIDE, SPAN, Copy, Guided, Scanner, Unknown, Via, relocate
+from .find import OK_BITS, SPAN, Copy, Guided, Scanner, Unknown, Via, relocate
 
 EVERY = 0.1                 # nhịp khoá số
 AGAIN = 3.0                 # dời chỗ thì tối đa 3 giây tìm lại một lần
 
 
+def spot(sc, copies, value=None, progress=None):
+    """Tìm lại cho đủ bản. Thiếu mà các bản thấy được đều nói cùng một số thì tìm thêm lần nữa theo số đó, dễ tính hơn."""
+    new = relocate(sc, copies, value, progress)
+    if value is None and new and len(new) < len(copies):
+        vals = [c.get(sc.mem) for c in new]
+        if max(vals) - min(vals) < 1:
+            more = relocate(sc, copies, vals[0], progress)
+            new = more if len(more) > len(new) else new
+    return new
+
+
 class Item:
     """Một món: Tiền, Máu..."""
 
-    def __init__(self, name, copies):
+    def __init__(self, name, copies, sc):
         self.name, self.copies = name, copies
         self.lock, self.target, self.undo = None, None, None     # lock: None, giu, khong_giam
         self.lost, self.seek_at, self.step = False, 0, 0
         self.edited = None
+        self.want = max(1, sum(c.strength(sc.rarity) >= OK_BITS for c in copies))     # số bản nhận dạng được, tìm lại phải đủ
 
     @property
     def moves(self):
@@ -83,7 +95,7 @@ class Session:
                 c = [x for i, x in enumerate(c) if i in set(picks)]
             if not c:
                 raise ToolError("Chưa có ô nào để giữ.")
-            it = Item(name, c)
+            it = Item(name, c, self.sc)
             self.items.append(it)
             self.guided = self.unknown = None
             self.save()
@@ -99,7 +111,7 @@ class Session:
         if value is None and not any(c.lost for c in it.copies) and not (it.moves and apart):
             it.lost = False
             return True
-        new = relocate(self.sc, it.copies, value, progress)
+        new = spot(self.sc, it.copies, value, progress)
         if value is None:                            # xác cũ của game vẫn nằm trong RAM: tin bản không dời, rồi mới tới đa số
             fixed = [c.get(self.mem) for c in it.copies if not c.lost and not c.moved]
             got = [(c, c.get(self.mem)) for c in new]
@@ -119,7 +131,7 @@ class Session:
 
     def set(self, it, v, progress=None):
         with self.busy:
-            if not self.follow(it, progress=progress):
+            if it.lost or not self.follow(it, progress=progress):
                 raise ToolError(f"Mất dấu {it.name}. Nhập số đang hiện trong game để tìm lại.")
             before = it.value(self.sc)
             bad = [c for c in it.copies if not c.set(self.mem, v)]
@@ -171,8 +183,13 @@ class Session:
 
     def again(self, it, value, progress=None):
         with self.busy:
+            old = it.copies
             if not self.follow(it, value, progress):
                 raise ToolError("Không tìm thấy. Vào hẳn màn chơi rồi thử lại, hoặc dò mới từ đầu.")
+            if len(it.copies) < it.want:             # sửa thiếu bản là thành số ảo
+                got, it.lost = len(it.copies), True
+                it.copies = old
+                raise ToolError(f"Chỉ thấy {got} trên {it.want} bản của {it.name}, sửa vậy dễ bị số ảo. Xoá rồi dò lại từ đầu nhé.")
             for c in it.copies:                      # học thêm: từ nào đổi giữa hai buổi chơi thì thôi không dùng nữa
                 c.stable = c.stable & (self.sc.context(c.addr) == c.ctx)
             self.save()
@@ -279,18 +296,18 @@ class Session:
                     if b.get("cha"):
                         c.via = Via(0, b["cha"]["cach"], *self.unpack_mask(b["cha"]["van"], mods))
                     cs.append(c)
-                it = Item(d["ten"], cs)
+                it = Item(d["ten"], cs, self.sc)
                 it.step = d.get("buoc", 0)
                 self.items.append(it)
                 self.seek(it, progress)
 
     def seek(self, it, progress=None):
         fixed = [c for c in it.copies if c.addr and not c.via and c.get(self.mem) is not None]
-        new = relocate(self.sc, it.copies, None, progress)
+        new = spot(self.sc, it.copies, None, progress)
         vals = [c.get(self.mem) for c in new]
-        if new and max(vals) - min(vals) < 1:        # các bản nói cùng một số mới tin
+        if len(new) >= it.want and max(vals) - min(vals) < 1:   # đủ bản và cùng một số mới tin
             it.copies, it.lost = new, False
-        elif fixed:
+        elif len(fixed) == len(it.copies):           # mọi bản đều nằm chỗ cố định trong exe/dll
             it.copies, it.lost = fixed, False
         else:
             it.lost = True

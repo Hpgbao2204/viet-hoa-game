@@ -104,6 +104,8 @@ class CheatTest(unittest.TestCase):
         s.guided_step(137)
         self.g("tieu", 9)
         s.guided_step(128)
+        self.g("tieu", 17)
+        self.assertEqual(s.guided_step(111), 4)
         s.keep("Tiền")
         g2 = Game(self.bits)
         self.addCleanup(g2.close)
@@ -119,6 +121,25 @@ class CheatTest(unittest.TestCase):
         s2.set(it, 900)
         self.assertEqual(g2("tieu", 800), "duoc 100")
         self.assertEqual(g2("ktra"), "hong 0")
+
+    def test_thieu_ban_thi_khong_sua(self):
+        store = Path(tempfile.mkdtemp()) / "ct.json"
+        s = self.session(store)
+        s.guided_step(137)
+        self.g("tieu", 9)
+        s.guided_step(128)
+        it = s.keep("Tiền")
+        d = json.loads(store.read_text("utf-8"))
+        words = d[0]["ban"][0]["van"]["tu"]
+        d[0]["ban"].append({"kieu": 0, "doi_cho": True, "van": {"tu": [None if w is None else w ^ 0x5A5A5A5A for w in words[:16]] + [7654321] * 18, "dll": []}})
+        store.write_text(json.dumps(d), "utf-8")
+        s2 = self.session(store)
+        s2.load()
+        it = s2.items[0]
+        self.assertTrue(it.lost)
+        with self.assertRaises(ToolError):
+            s2.set(it, 999)
+        self.assertTrue(self.g("xem").startswith("128 128 128 128"))
 
     def test_thanh_mau(self):
         s = self.session()
