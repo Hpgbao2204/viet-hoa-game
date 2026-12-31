@@ -36,7 +36,7 @@ def main():
 
     bar = ttk.Frame(root, padding=(10, 0))
     bar.pack(fill="x")
-    fix = tk.BooleanVar(value=True)
+    fix, live = tk.BooleanVar(value=True), tk.BooleanVar(value=False)
     buttons = []
 
     def show(msg):
@@ -83,17 +83,20 @@ def main():
         reveal(d)
 
     for text, cmd in (
-        ("1. Quét", lambda: run("Quét", lambda p: actions.scan(p, show))),
-        ("2. Xuất chữ", lambda: run("Xuất chữ", lambda p: actions.export(p, log=show), lambda r: reveal(r.todo))),
+        ("1. Quét", lambda: run("Quét", lambda p: actions.scan(p, show, live=live.get()))),
+        ("2. Xuất chữ", lambda: run("Xuất chữ", lambda p: actions.export(p, log=show, live=live.get()), lambda r: r and reveal(r.todo))),
         ("3. Bỏ bản dịch vào đây", lambda: open_done(path.get().strip()) if path.get().strip() else None),
         ("4. Kiểm tra", lambda: run("Kiểm tra", lambda p: actions.verify(p, show))),
-        ("5. Cài vào game", lambda: run("Cài vào game", lambda p: actions.install(p, None, fix.get(), show))),
+        ("5. Cài vào game", lambda: run("Cài vào game", lambda p: actions.install(p, None, fix.get(), show, live=live.get()))),
         ("Gỡ", lambda: run("Gỡ", lambda p: actions.uninstall(p, show))),
     ):
         b = ttk.Button(bar, text=text, command=cmd)
         b.pack(side="left", padx=(0, 6))
         buttons.append(b)
-    ttk.Checkbutton(bar, text="Vá font thiếu dấu", variable=fix).pack(side="right")
+    opts = ttk.Frame(root, padding=(10, 6))
+    opts.pack(fill="x")
+    ttk.Checkbutton(opts, text="Vá font thiếu dấu", variable=fix).pack(side="left")
+    ttk.Checkbutton(opts, text="Unity: dịch lúc game chạy (dùng khi sửa file không được)", variable=live).pack(side="left", padx=16)
 
     box = tk.Text(root, wrap="word", font=("Consolas", 10), state="disabled", padx=8, pady=8)
     box.pack(fill="both", expand=True, padx=10, pady=10)

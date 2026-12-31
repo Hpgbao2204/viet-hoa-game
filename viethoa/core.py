@@ -124,24 +124,42 @@ class Project:
         self.done = self.dir / "da_dich"
         self.meta = self.dir / "project.json"
         self.state = self.dir / "cai_dat.json"
+        self.live = self.dir / "gan_vao_game.json"
 
     # ---- xuất
     def export(self, engine, lang, log=print, chunk=24000):
         entries = [e for e in engine.extract(lang) if worth(e.text)]
         if not entries:
             raise ToolError("Không tìm thấy câu nào để dịch.")
-        units, index = [], {}
+        # Mã câu chỉ thêm chứ không đánh số lại, nên bản dịch cũ vẫn khớp khi game cập nhật.
+        old = json.loads(self.meta.read_text("utf-8")) if self.meta.exists() else {}
+        units = old.get("units", []) if old.get("engine") == engine.id else []
+        keys = old.get("keys", {}) if engine.id == "unity-live" and units else {}
+        index = {t: i for i, t in enumerate(units)}
         for e in entries:
             if e.text not in index:
                 index[e.text] = len(units)
                 units.append(e.text)
+        keys = {**keys, **{e.key: index[e.text] for e in entries}}
         for d in (self.todo, self.done):
             d.mkdir(parents=True, exist_ok=True)
+        self.meta.write_text(json.dumps({
+            "game": str(self.game), "engine": engine.id, "lang": lang, "units": units, "keys": keys,
+        }, ensure_ascii=False), "utf-8")
+        have = self._done(units)[0]
+        left = [i for i in sorted(set(keys.values())) if i not in have]
         for f in self.todo.glob("phan_*.txt"):
-            f.unlink()
+            f.write_text("", "utf-8")
+            try:
+                f.unlink()
+            except OSError:
+                pass
+        if not left:
+            log(f"{len(keys)} câu, đã dịch hết rồi.")
+            return units
         parts, cur, size = [], [], 0
-        for i, t in enumerate(units):
-            line = f"T{i:05d}|{enc(t)}"
+        for i in left:
+            line = f"T{i:05d}|{enc(units[i])}"
             if cur and size + len(line) > chunk:
                 parts.append(cur)
                 cur, size = [], 0
@@ -151,11 +169,7 @@ class Project:
         for n, p in enumerate(parts, 1):
             (self.todo / f"phan_{n:03d}.txt").write_text("\n".join(p) + "\n", "utf-8")
         (self.todo / "HUONG_DAN.txt").write_text(GUIDE.format(game=self.game.name), "utf-8")
-        self.meta.write_text(json.dumps({
-            "game": str(self.game), "engine": engine.id, "lang": lang,
-            "units": units, "keys": {e.key: index[e.text] for e in entries},
-        }, ensure_ascii=False), "utf-8")
-        log(f"{len(entries)} câu, gom trùng còn {len(units)}, chia {len(parts)} file")
+        log(f"{len(keys)} câu, cần dịch {len(left)}, chia {len(parts)} file")
         log(f"File cần dịch: {self.todo}")
         return units
 
@@ -165,9 +179,8 @@ class Project:
         return json.loads(self.meta.read_text("utf-8"))
 
     # ---- nhập
-    def read_done(self, log=print):
-        meta = self.load()
-        units, got, bad = meta["units"], {}, []
+    def _done(self, units):
+        got, bad = {}, []
         for f in sorted(self.done.glob("*.txt")):
             for line in f.read_text("utf-8-sig").splitlines():
                 m = re.match(r"\s*T(\d+)\|(.*)$", line)
@@ -184,9 +197,16 @@ class Project:
                     got.pop(i, None)
                 else:
                     got[i] = text
+        return got, bad
+
+    def read_done(self, log=print):
+        meta = self.load()
+        units = meta["units"]
+        got, bad = self._done(units)
         report = self.dir / "loi.txt"
         report.write_text("\n".join(bad) or "Không có lỗi.\n", "utf-8")
-        log(f"Đã dịch {len(got)}/{len(units)} câu, lỗi {len(bad)} (xem {report.name})")
+        total = len(set(meta["keys"].values()))
+        log(f"Đã dịch {len(got)}/{total} câu, lỗi {len(bad)} (xem {report.name})")
         return meta, {k: got[i] for k, i in meta["keys"].items() if i in got}, bad
 
     # ---- cài / gỡ

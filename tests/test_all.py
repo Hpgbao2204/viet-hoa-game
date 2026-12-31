@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
-from viethoa import actions, core, fonts
+from viethoa import actions, core, fonts, live
 from viethoa.engines import find_engine, love, renpy, unreal
 
 QUIET = lambda *_: None
@@ -168,6 +168,46 @@ class Engines(unittest.TestCase):
         self.put("lang/en/ui.json", json.dumps({"a.b": {"T": ["Play now", "Quit"]}}))
         self.put("lang/fr/ui.json", json.dumps({"a.b": {"T": ["Jouer", "Quitter"]}}))
         self.assertIn("Chơi luôn", self.cycle("text", "Play now", "Chơi luôn"))
+
+    def test_ids_stable(self):
+        """Game cập nhật thêm câu ở đầu: bản dịch cũ vẫn phải khớp đúng câu."""
+        f = self.put("lang/en/ui.json", json.dumps({"b": "Play now", "c": "Quit game"}))
+        p = actions.export(self.root, log=QUIET, home=self.home)
+        (p.done / "x.txt").write_text("T00000|Chơi\nT00001|Thoát", "utf-8")
+        f.write_text(json.dumps({"a": "Brand new", "b": "Play now", "c": "Quit game"}), "utf-8")
+        actions.export(self.root, log=QUIET, home=self.home)
+        self.assertEqual((p.todo / "phan_001.txt").read_text("utf-8"), "T00002|Brand new\n")
+        actions.install(self.root, log=QUIET, home=self.home)
+        self.assertEqual(json.loads(f.read_text("utf-8")), {"a": "Brand new", "b": "Chơi", "c": "Thoát"})
+
+    def test_live(self):
+        """Unity bị khoá: tự chuyển sang dịch lúc chạy, gom chữ, nạp bản dịch, gỡ sạch."""
+        exe = bytearray(256)
+        exe[60:64] = (128).to_bytes(4, "little")
+        exe[132:134] = (0x8664).to_bytes(2, "little")
+        self.put("G.exe", bytes(exe))
+        self.put("G_Data/globalgamemanagers", b"\0" * 20 + b"2022.3.62f3" + b"\0" * 99)
+        self.put("G_Data/StreamingAssets/a.bundle", b"\0" * 37 + b"UnityFS" + b"\0" * 300)
+        before = self.snapshot()
+        fake = lambda name, log: {"winhttp.dll": b"x", "BepInEx/core/a.dll": b"a"} if name == "x64" else \
+            {"BepInEx/plugins/XUnity.AutoTranslator/b.dll": b"b"}
+        old, live.fetch = live.fetch, fake
+        try:
+            self.assertIsNone(actions.export(self.root, log=QUIET, home=self.home))
+            auto = self.put(live.AUTO, "\ufeffStart Game=Start Game\n<color\\=red>Gain {{A}}\\nnow=<color\\=red>Gain {{A}}\\nnow\n")
+            p = actions.export(self.root, log=QUIET, home=self.home)
+            self.assertIn("T00001|<color=red>Gain {{A}}\\nnow", (p.todo / "phan_001.txt").read_text("utf-8"))
+            (p.done / "x.txt").write_text("T00000|Bắt đầu\nT00001|<color=red>Được {{A}}\\nngay", "utf-8")
+            actions.install(self.root, log=QUIET, home=self.home)
+            self.assertEqual((self.root / live.OURS).read_text("utf-8").splitlines(),
+                             ["<color\\=red>Gain {{A}}\\nnow=<color\\=red>Được {{A}}\\nngay", "Start Game=Bắt đầu"])
+            auto.write_text("Bắt đầu=Bắt đầu\nShop=Shop\n", "utf-8")
+            actions.export(self.root, log=QUIET, home=self.home)
+            self.assertEqual((p.todo / "phan_001.txt").read_text("utf-8"), "T00002|Shop\n")
+            actions.uninstall(self.root, log=QUIET, home=self.home)
+        finally:
+            live.fetch = old
+        self.assertEqual(before, self.snapshot())
 
     def test_steam_update_kept(self):
         """Steam cập nhật file sau khi cài: gỡ ra không được đè bản cũ lên."""

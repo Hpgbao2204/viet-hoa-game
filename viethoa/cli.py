@@ -18,6 +18,8 @@ def main(argv=None):
                        ("kiemtra", "kiểm tra bản dịch"), ("cai", "cài bản dịch vào game"), ("go", "gỡ, trả game về gốc")):
         s = sub.add_parser(name, help=text)
         s.add_argument("game", help="thư mục game")
+        if name in ("quet", "xuat", "cai"):
+            s.add_argument("--luc-chay", action="store_true", help="Unity: dịch lúc game chạy thay vì sửa file")
         if name == "xuat":
             s.add_argument("--tu", help="mã ngôn ngữ nguồn (mặc định: tiếng Anh)")
         if name == "cai":
@@ -29,13 +31,13 @@ def main(argv=None):
             for n, p in steam.games().items():
                 print(f"{n}\n    {p}")
         elif o.cmd == "quet":
-            actions.scan(o.game, home=o.du_an)
+            actions.scan(o.game, home=o.du_an, live=o.luc_chay)
         elif o.cmd == "xuat":
-            actions.export(o.game, o.tu, home=o.du_an)
+            actions.export(o.game, o.tu, home=o.du_an, live=o.luc_chay)
         elif o.cmd == "kiemtra":
             actions.verify(o.game, home=o.du_an)
         elif o.cmd == "cai":
-            actions.install(o.game, o.vao, not o.giu_font, home=o.du_an)
+            actions.install(o.game, o.vao, not o.giu_font, home=o.du_an, live=o.luc_chay)
         else:
             actions.uninstall(o.game, home=o.du_an)
     except Locked as x:
