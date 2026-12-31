@@ -194,6 +194,9 @@ class Engines(unittest.TestCase):
         old, live.fetch = live.fetch, fake
         try:
             self.assertIsNone(actions.export(self.root, log=QUIET, home=self.home))
+            if Path("/proc/self/fd").is_dir():       # không được giữ file nào của game mở
+                held = [str(p.resolve()) for p in Path("/proc/self/fd").iterdir()]
+                self.assertFalse([h for h in held if "G_Data" in h])
             auto = self.put(live.AUTO, "\ufeffStart Game=Start Game\n<color\\=red>Gain {{A}}\\nnow=<color\\=red>Gain {{A}}\\nnow\n")
             p = actions.export(self.root, log=QUIET, home=self.home)
             self.assertIn("T00001|<color=red>Gain {{A}}\\nnow", (p.todo / "phan_001.txt").read_text("utf-8"))

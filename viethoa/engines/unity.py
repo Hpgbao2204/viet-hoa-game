@@ -9,6 +9,7 @@ from pathlib import Path
 
 import UnityPy
 import UnityPy.helpers.TypeTreeHelper as _tth
+from fsspec.implementations.local import LocalFileSystem
 from UnityPy.helpers.ResourceReader import get_resource_data
 
 from .. import fonts, marks
@@ -20,6 +21,18 @@ _tth.read_typetree_boost = None     # phần C hay làm sập Python khi gặp d
 
 LOCNAME = re.compile(r"locali[sz]|translat|language|string|^text|dialog|i18n|lang", re.I)
 RASTER, SMOOTH = (4118, 4122), (4117, 4121)
+
+
+class _ReadAll(LocalFileSystem):
+    """Đọc hết vào bộ nhớ rồi đóng file ngay, để Windows không khoá file của game."""
+
+    cachable = False
+
+    def open(self, path, mode="rb", **kw):
+        if mode != "rb":
+            return super().open(path, mode, **kw)
+        with open(self._strip_protocol(path), "rb") as f:
+            return io.BytesIO(f.read())
 
 
 class Unity(Engine):
@@ -63,7 +76,7 @@ class Unity(Engine):
         return self._gen
 
     def _open(self, rel):
-        env = UnityPy.load(str(self.root / rel))
+        env = UnityPy.load(str(self.root / rel), fs=_ReadAll())
         if g := self._generator():
             env.typetree_generator = g
         return env
