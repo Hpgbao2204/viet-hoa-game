@@ -20,6 +20,7 @@ SPAN = SIDE * 2 + 2             # 2 từ ở giữa là chính con số (double 
 CHUNK = 32 << 20
 MAX_HITS, MAX_CTX = 6_000_000, 400_000
 MAX_PAR_FROM, MAX_PAR, REACH = 60_000, 500_000, 0x40
+FEW = 40                        # còn từng này ô thì cho sửa
 OK_BITS = 24                    # dấu vân tay từ mức này trở lên mới coi là chắc
 
 
@@ -325,10 +326,17 @@ class Guided:
     @property
     def done(self):
         """Đủ ít để sửa thử."""
-        return len(self.values) > 1 and len(self.hits) <= 40
+        return len(self.values) > 1 and (len(self.hits) <= FEW or 0 < self.still <= FEW)
+
+    @property
+    def still(self):
+        """Số ô nằm yên một chỗ từ lần dò đầu, kiểu Cheat Engine."""
+        return int((~self.hits.moved).sum())
 
     def result(self):
         h, sc = self.hits, self.sc
+        if len(h) > FEW:                             # ô dời chỗ còn nhiều quá thì chỉ lấy ô đứng yên
+            h = h.pick(np.flatnonzero(~h.moved))
         ctx = h.ctx if h.ctx is not None else np.array([sc.context(int(a)) for a in h.addr])
         st = h.stable if h.stable is not None else np.ones(ctx.shape, bool)
         via = {}
@@ -376,6 +384,7 @@ class Copy:
     def __init__(self, addr, kind, ctx, stable, moved=False, via=None):
         self.addr, self.kind, self.ctx, self.stable, self.moved, self.via = addr, kind, ctx, stable, moved, via
         self.moved = moved or via is not None         # địa chỉ có thể trùng chỗ cũ do Windows cấp lại, đừng tin là đứng yên
+        self.still = not moved                       # mọi lần dò đều nằm đúng một chỗ
         self.lost = False
 
     def strength(self, rare):
@@ -389,7 +398,8 @@ class Copy:
             if a and Unknown.sane(self.kind, np.array([unpack(self.kind, sc.mem.read(a, 8)) or 0]))[0]:
                 self.addr = a                        # số vừa bị dời, đi theo luôn
                 return True
-            return False
+            if not self.still:
+                return False
         ok = same(sc, self.ctx, sc.context(self.addr), self.stable)
         return bool(len(sc.mem.read(self.addr, 4))) if ok is None else ok
 

@@ -134,8 +134,9 @@ class Session:
             if it.lost or not self.follow(it, progress=progress):
                 raise ToolError(f"Mất dấu {it.name}. Nhập số đang hiện trong game để tìm lại.")
             before = it.value(self.sc)
-            bad = [c for c in it.copies if not c.set(self.mem, v)]
-            if len(bad) == len(it.copies):
+            now = [(c, c.get(self.mem)) for c in it.copies]
+            good = [c for c, x in now if x is not None and Unknown.sane(c.kind, np.array([x]))[0]]   # ô đã bị game lấy làm việc khác thì chừa ra
+            if not [c for c in good if c.set(self.mem, v)]:
                 raise ToolError("Game không cho ghi vào chỗ này.")
             it.undo, it.edited = before, v
             if it.lock:

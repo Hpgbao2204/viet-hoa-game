@@ -174,6 +174,30 @@ class Cheat32Test(CheatTest):
     bits = 32
 
 
+class GodotTest(unittest.TestCase):
+    def test_hai_lan_la_ra(self):
+        """Kiểu Eslabong: số nằm yên trong mảng Variant, quanh nó toàn số 0 với số nhỏ. Dò 2 lần phải ra và sửa được."""
+        from godotmem import GodotMem
+        m = GodotMem()
+        s = Session(m)
+        self.addCleanup(s.close)
+        for v in (3632, 3302):
+            m.put(v)
+            m.churn()
+            s.guided_step(v)
+        self.assertTrue(s.guided.done)
+        found = {c.addr for c in s.found()}          # dính thêm vài ô trùng hợp thì được
+        self.assertLessEqual(set(m.at), found)
+        self.assertLess(len(found), 6)
+        it = s.keep("Vàng")
+        for _ in range(5):                           # con trỏ tới nó đổi liên tục cũng không được mất dấu
+            m.churn(200_000)
+            s.set(it, 30000)
+            self.assertEqual(m.values(), [30000] * 3)
+            m.put(29710)
+            self.assertEqual(s.show(it), 29710)
+
+
 @unittest.skipUnless(WIN, "chỉ Windows")
 class NativeTest(unittest.TestCase):
     def run_speed(self, bits):
@@ -326,6 +350,15 @@ class LiveTest(unittest.TestCase):
 
 
 class WebTest(unittest.TestCase):
+    def test_doc_so(self):
+        """Gõ y như game hiện. Từng có lỗi 3,632 bị hiểu thành 3 phẩy 632."""
+        for t, v in {"3632": 3632, "3,632": 3632, "3.632": 3632, "1,234,567": 1234567, "1 234 567": 1234567, "30,000": 30000,
+                     "12,5": 12.5, "0.75": .75, "0,632": .632, "1,234.5": 1234.5, "1.234,5": 1234.5, "-5": -5}.items():
+            self.assertEqual(web.number(t), v, t)
+        for t in ("", "3.6K", "abc", "1e9", "nan", "--1"):
+            with self.assertRaises(ToolError):
+                web.number(t)
+
     def test_chan_nguoi_la(self):
         app = web.App(tempfile.mkdtemp())
         srv, url = web.serve(app)

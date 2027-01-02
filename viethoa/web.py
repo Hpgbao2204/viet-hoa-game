@@ -3,6 +3,7 @@ import ctypes
 import json
 import mimetypes
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -20,6 +21,20 @@ from .live import Live, active
 
 UI = Path(__file__).parent / "ui"
 WIN = sys.platform == "win32"
+
+
+def number(text):
+    """Đọc số đúng như game hiện: 3,632 hay 3.632 hay 1 234 567 đều là hàng nghìn. Còn 12,5 với 0.75 là số lẻ."""
+    t = re.sub(r"[\s_'\u2019]", "", str(text))
+    if re.fullmatch(r"[+-]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?", t):
+        t = t.replace(",", "")
+    elif re.fullmatch(r"[+-]?[1-9]\d{0,2}(\.\d{3})+(,\d+)?", t):
+        t = t.replace(".", "").replace(",", ".")
+    else:
+        t = t.replace(",", ".")
+    if not re.fullmatch(r"[+-]?(\d+\.?\d*|\.\d+)", t):
+        raise ToolError("Nhập số thôi nhé. Game viết tắt kiểu 3.6K thì tìm chỗ nào hiện đủ số.")
+    return float(t)
 
 
 class App:
@@ -245,14 +260,11 @@ class App:
     # ---- dò số ----
     def fill(self):
         s = self.session
-        self.rows = [{"value": c.get(s.mem), "kind": c.kind, "moved": c.moved, "sure": c.strength(s.sc.rarity) >= 24} for c in s.found()]
+        self.rows = [{"value": c.get(s.mem), "kind": c.kind, "moved": not c.still, "sure": c.strength(s.sc.rarity) >= 24} for c in s.found()]
 
     def api_find(self, value):
         s = self.need_session()
-        try:
-            v = float(str(value).replace(" ", "").replace(",", "."))
-        except ValueError:
-            raise ToolError("Nhập số thôi nhé.")
+        v = number(value)
         self.mode = "so"
 
         def go():
@@ -279,27 +291,31 @@ class App:
 
     def api_keep(self, name, picks):
         s = self.need_session()
-        it = s.keep(name.strip()[:24] or "Không tên", picks)
+        it = s.keep(name.strip()[:24] or f"Số {len(s.items) + 1}", picks)
         self.rows = []
         return s.items.index(it)
+
+    def api_fix(self, name, picks, value):
+        """Giữ các ô vừa tìm và sửa luôn."""
+        v = number(value)
+        if abs(v) > 2_000_000_000:
+            raise ToolError("Số lớn quá, game dễ bị tràn số. Thử dưới 2 tỷ.")
+        self.api_set(self.api_keep(name, picks), v)
 
     # ---- sửa số ----
     def api_set(self, n, value):
         it, s = self.item(n), self.session
-        try:
-            v = float(str(value).replace(",", "."))
-        except ValueError:
-            raise ToolError("Nhập số thôi nhé.")
+        v = number(value)
         if abs(v) > 2_000_000_000:
             raise ToolError("Số lớn quá, game dễ bị tràn số. Thử dưới 2 tỷ.")
-        self.run("Đang sửa", lambda: (s.set(it, v, self.progress), self.say(f"{it.name} = {v:g}. Vào game tiêu thử cho chắc.")))
+        self.run("Đang sửa", lambda: (s.set(it, v, self.progress), self.say(f"Đã sửa {it.name} thành {v:.10g}. Số trên màn hình chưa nhảy thì mua, bán hoặc chuyển trang cho game vẽ lại.")))
 
     def api_add(self, n):
         it, s = self.item(n), self.session
         self.run("Đang cộng", lambda: s.add(it, it.step or 100))
 
     def api_step(self, n, value):
-        self.item(n).step = float(value)
+        self.item(n).step = number(value)
         self.session.save()
 
     def api_lock(self, n, mode):
@@ -310,7 +326,7 @@ class App:
 
     def api_again(self, n, value=None):
         it, s = self.item(n), self.session
-        v = float(str(value).replace(",", ".")) if value not in (None, "") else None
+        v = number(value) if value not in (None, "") else None
 
         def go():
             if v is None:

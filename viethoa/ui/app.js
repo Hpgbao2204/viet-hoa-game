@@ -118,31 +118,38 @@ function drawFind() {
     el('label', { className: 'tick' }, el('input', { type: 'radio', name: 'kieu', checked: findMode === m, on: { change: mode(m) } }), t)))
   const head = el('div', { className: 'row spread' }, el('h2', {}, 'Tìm số'), started ? btn('Dò lại từ đầu', () => api('reset'), 'quiet', { disabled: busy }) : null)
   if (!S.ready) return [head, need()]
-  const out = [head, seg]
+  const out = [head, seg], ready = f.done && f.rows.length, again = []
   if (findMode === 'so') {
-    out.push(el('p', {}, !f.steps.length ? 'Nhập đúng số tiền hoặc máu đang hiện trong game.'
-      : f.done ? (f.steps.length < 3 ? 'Còn ít ô rồi. Nên cho số đổi và dò thêm một lần nữa để loại ô trùng hợp, rồi hãy lưu.' : 'Đặt tên rồi bấm Lưu để sửa.')
-        : 'Giờ vào game tiêu bớt hoặc kiếm thêm cho số đổi, rồi nhập số mới.'))
+    if (ready) again.push(el('p', {}, 'Muốn lọc kỹ hơn thì cho số trong game đổi rồi dò tiếp.'))
+    else out.push(el('p', {}, !f.steps.length ? 'Nhập số tiền hoặc máu đang hiện trong game. Ghi 3632 hay 3,632 đều được.'
+      : 'Giờ vào game tiêu bớt hoặc kiếm thêm cho số đổi, rồi nhập số mới.'))
     const inp = el('input', { id: 'num', inputMode: 'decimal', autocomplete: 'off', placeholder: f.steps.length ? 'Số mới' : 'Số đang hiện', 'aria-label': 'Số đang hiện trong game', disabled: busy })
     const go = async () => { if (inp.value.trim()) { const r = await api('find', { value: inp.value }); if (r !== undefined) inp.value = '' } }
     inp.onkeydown = e => { if (e.key === 'Enter') go() }
-    out.push(el('div', { className: 'dial' }, inp, btn('Dò', go, 'go', { disabled: busy })))
-    if (f.steps.length) out.push(el('p', { className: 'soft' }, 'Đã dò: ' + f.steps.map(fmt).join(', ')))
+    ;(ready ? again : out).push(el('div', { className: 'dial' }, inp, btn('Dò', go, ready ? '' : 'go', { disabled: busy })))
+    if (f.steps.length) (ready ? again : out).push(el('p', { className: 'soft' }, 'Đã dò: ' + f.steps.map(plain).join(' → ')))
   } else {
     const c = (what, text) => btn(text, () => api('change', { what }), '', { disabled: busy })
     if (!f.steps.length) out.push(el('p', {}, 'Đứng yên trong game rồi chụp lần đầu. Sau đó để bị đánh hoặc hồi máu, và báo lại cho tool.'), btn('Chụp lần đầu', () => api('change', { what: 'chup' }), 'go', { disabled: busy, style: { 'justify-self': 'start' } }))
     else out.push(el('p', {}, 'So với lần trước, thanh đó thế nào? Xen kẽ các nút thì lọc nhanh hơn.'),
       el('div', { className: 'row' }, c('giam', 'Vừa giảm'), c('tang', 'Vừa tăng'), f.count !== null && c('dung_yen', 'Không đổi')))
   }
-  if (f.count !== null) out.push(el('p', {}, el('b', {}, fmt(f.count)), ' ô còn lại'))
-  if (f.done && f.rows.length) {
+  if (f.count !== null) out.push(el('p', {}, ready ? 'Tìm ra rồi, còn ' : '', el('b', {}, fmt(ready ? f.rows.length : f.count)), ready ? ' ô khớp. Nhập số mày muốn rồi bấm Sửa.' : ' ô còn lại'))
+  if (ready) {
     const only = findMode === 'tanggiam'
     const boxes = f.rows.map((r, i) => el('input', { type: 'checkbox', checked: only ? i === 0 : true }))
     const name = el('input', { id: 'nm', 'data-keep': 1, list: 'goi', placeholder: 'Đặt tên: Tiền, Máu...', maxLength: 24, className: 'grow' })
+    const want = el('input', { id: 'want', 'data-keep': 1, inputMode: 'decimal', autocomplete: 'off', placeholder: 'Số mày muốn, ví dụ 30000', 'aria-label': 'Số muốn đổi thành', disabled: busy })
+    const picks = () => boxes.flatMap((b, i) => b.checked ? [i] : [])
+    const fix = async () => { if (want.value.trim()) await api('fix', { name: name.value, picks: picks(), value: want.value }) }
+    want.onkeydown = e => { if (e.key === 'Enter') fix() }
+    out.push(el('div', { className: 'dial' }, want, btn('Sửa', fix, 'go', { disabled: busy })),
+      el('p', { className: 'soft' }, 'Sửa xong mà số trong game chưa nhảy thì mua, bán hoặc chuyển trang cho game vẽ lại. Không ăn thì bấm Dò lại từ đầu.'))
+    out.push(...again)
     out.push(el('div', { className: 'cells', id: 'cells', 'data-scroll': 1 }, f.rows.map((r, i) => el('label', { className: 'cell' }, boxes[i], el('b', {}, fmt(r.value)),
       el('span', { className: 'soft small' }, ['Số nguyên', 'Số thập phân', 'Số thập phân'][r.kind] + (r.moved ? ', hay dời chỗ' : ', đứng yên một chỗ') + (r.sure ? '' : ', nhận dạng yếu'))))),
       el('div', { className: 'row' }, name, el('datalist', { id: 'goi' }, ['Tiền', 'Máu', 'Mana', 'Kinh nghiệm', 'Vàng', 'Gỗ', 'Đá quý'].map(x => el('option', { value: x }))),
-        btn('Lưu', () => api('keep', { name: name.value, picks: boxes.flatMap((b, i) => b.checked ? [i] : []) }), 'go', { disabled: busy })))
+        btn('Chỉ lưu, chưa sửa', () => api('keep', { name: name.value, picks: picks() }), '', { disabled: busy })))
   }
   return out
 }
